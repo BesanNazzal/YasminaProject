@@ -46,16 +46,18 @@ class YasminaService
         } catch (ConnectionException $e) {
             abort(503, 'Error in connection.');
         }
-        if ($response->status() == 422) {
-            throw ValidationException::withMessages(
-                $response->json('details')
-                ?? $response->json('errors')
-                ?? ['general' => ['Invalid data.']]
-            );
-        }
-        if (!$response->successful()) {
-            abort(502, 'Request failed. Please try again.');
-        }
+       if ($response->status() == 400 && $response->json('code') == '40019') {
+    throw ValidationException::withMessages([
+        'shortAddress' => [
+            'Invalid short address. Please enter your address manually.'
+        ]
+    ]);
+}
+if (!$response->successful()) {
+    abort(502, 'Request failed. Please try again.');
+}
+
+return $response->json();
 
         return $response->json();
     }
@@ -73,11 +75,55 @@ class YasminaService
         return $this->request('get','/api/v1/property/address-from-short',['short_address' => $shortAddress]
         );
     }
-    public function issuePolicy($data)
-    {
-        return $this->request('post','/api/v1/property/policies',$data
-        );
-    }
+  public function issuePolicy($data)
+{
+    $policyData = [
+
+        'insurance_provider' => $data['insuranceProvider'],
+
+        'personal_details' => [
+            'name' => $data['personalDetails']['name'],
+            'name_ar' => $data['personalDetails']['nameAr'],
+            'gender' => $data['personalDetails']['gender'],
+            'email' => $data['personalDetails']['email'],
+            'phone_number' => $data['personalDetails']['phoneNumber'],
+            'birthdate' => $data['personalDetails']['birthdate'],
+            'nationality' => $data['personalDetails']['nationality'],
+            'nationality_id' => $data['personalDetails']['nationalityID'],
+        ],
+
+        'building_details' => [
+            'building_age' => $data['buildingDetails']['buildingAge'],
+            'building_type' => $data['buildingDetails']['buildingType'],
+            'apartment_size' => $data['buildingDetails']['apartmentSize'],
+        ],
+
+        'address' => [
+            'street_name' => $data['address']['streetName'],
+            'building_number' => $data['address']['buildingNumber'],
+            'district_name' => $data['address']['districtName'],
+            'city_name' => $data['address']['cityName'],
+            'additional_number' => $data['address']['additionalNumber'],
+            'zip_code' => $data['address']['zipCode'],
+            'unit_number' => $data['address']['unitNumber'],
+        ],
+
+        'property_cost' => $data['propertyCost'] ?? null,
+        'contents_cost' => $data['contentsCost'] ?? null,
+        'iban' => $data['iban'],
+        'start_date' => $data['startDate'],
+        'has_agreed_to_terms_and_conditions' => true,
+
+        'redirect_url' => config('services.yasmina.frontend_url')
+            . '/payment/result?yasmina_policy_id=policyID',
+    ];
+
+    return $this->request(
+        'post',
+        '/api/v1/property/policies',
+        $policyData
+    );
+}
     public function getPolicy($id)
     {
     return $this->request('get','/api/v1/property/policies/' . $id);
