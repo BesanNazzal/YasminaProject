@@ -21,8 +21,11 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+         'role',
     ];
-
+    public function policies(){
+       return $this->hasMany(Policy::class);
+    }
     /**
      * The attributes that should be hidden for serialization.
      *
