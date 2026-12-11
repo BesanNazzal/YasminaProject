@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Validation\ValidationException;
-
+use Illuminate\Support\Str;
 class YasminaService
 {
     public function AccessToken()
@@ -32,35 +32,77 @@ class YasminaService
         );
         return $data['access_token'];
     }
-    public function request($method, $endpoint, $data = [])
-    {
-        $url = config('services.yasmina.base_url') . $endpoint;
-        try {
-            $token = $this->AccessToken();
-            $response = Http::withToken($token)->acceptJson()->timeout(30)->$method($url, $data);
-            if ($response->status() == 401) {
+  public function request($method, $endpoint, $data = [])
+{
+    $url = config('services.yasmina.base_url') . $endpoint;
+
+    try {
+        $token = $this->AccessToken();
+
+        $response = Http::withToken($token)
+            ->acceptJson()
+            ->timeout(30)
+            ->$method($url, $data);
+
+        if ($response->status() == 401) {
+
             Cache::forget('yasmina_token');
-             $token = $this->AccessToken();
-            $response = Http::withToken($token) ->acceptJson()->timeout(30)->$method($url, $data);
-            }
-        } catch (ConnectionException $e) {
-            abort(503, 'Error in connection.');
+
+            $token = $this->AccessToken();
+
+            $response = Http::withToken($token)
+                ->acceptJson()
+                ->timeout(30)
+                ->$method($url, $data);
         }
-       if ($response->status() == 400 && $response->json('code') == '40019') {
-    throw ValidationException::withMessages([
-        'shortAddress' => [
-            'Invalid short address. Please enter your address manually.'
-        ]
-    ]);
-}
-if (!$response->successful()) {
-    abort(502, 'Request failed. Please try again.');
-}
 
-return $response->json();
+    } catch (ConnectionException $e) {
 
-        return $response->json();
+        abort(503, 'Error in connection.');
     }
+
+  if ($response->status() == 422) {
+
+    $errors = $response->json('details')
+        ?? $response->json('errors')
+        ?? ['general' => ['Invalid data.']];
+
+    $formattedErrors = [];
+
+    foreach ($errors as $field => $messages) {
+
+        $newField = Str::camel($field);
+
+        if ($newField == 'personalDetails.nationalityId') {
+            $newField = 'personalDetails.nationalityID';
+        }
+
+        if ($field == 'has_agreed_to_terms_and_conditions') {
+            $newField = $field;
+        }
+
+        $formattedErrors[$newField] = $messages;
+    }
+
+    throw ValidationException::withMessages($formattedErrors);
+}
+
+    if ($response->status() == 400 && $response->json('code') == '40019') {
+
+        throw ValidationException::withMessages([
+            'shortAddress' => [
+                'Invalid short address. Please enter your address manually.'
+            ]
+        ]);
+    }
+
+    if (!$response->successful()) {
+
+        abort(502, 'Request failed. Please try again.');
+    }
+
+    return $response->json();
+}
     public function getPrices($data)
     { return $this->request('get','/api/v1/property/prices',
      [
@@ -124,8 +166,9 @@ return $response->json();
         $policyData
     );
 }
-    public function getPolicy($id)
-    {
-    return $this->request('get','/api/v1/property/policies/' . $id);
-    }
+   public function getPolicy($id)
+{
+    $response = $this->request('get','/api/v1/property/policies/' . $id);
+    return $response['data'] ?? [];
+}
 }

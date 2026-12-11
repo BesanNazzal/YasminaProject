@@ -19,8 +19,6 @@ class checkRole
             return $next($request);
         }
 
-        return response()->json([
-            'message' => 'Access denied'
-        ], 403);
+      abort(403, 'Access denied.');
     }
 }

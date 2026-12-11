@@ -17,7 +17,7 @@ class AuthController extends Controller
         $user = User::where('email', $validateTrue['email'])->first();
 
         if (!$user || !Hash::check($validateTrue['password'], $user->password)) {
-            return response()->json(['message' => 'Invalid email or password.',], 401);
+             abort(401, 'Invalid email or password.');
         }
         $token = $user->createToken('auth_token')->plainTextToken;
 
