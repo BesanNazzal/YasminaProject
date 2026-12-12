@@ -5,7 +5,8 @@ import LoginView from '../views/LoginView.vue'
 import PricesView from '../views/PricesView.vue'
 import ReportsView from '../views/ReportsView.vue'
 import IssuePolicyView from '../views/IssuePolicyView.vue'
-import PaymentSummaryView from '../views/PaymentView.vue'
+import PaymentView from '../views/PaymentView.vue'
+import AfterPaymentView from '../views/AfterPaymentView.vue'
 const router = createRouter({
   history: createWebHistory(),
 
@@ -46,7 +47,14 @@ const router = createRouter({
 },{
   path: '/policies/:id/payment',
   name: 'payment-summary',
-  component: PaymentSummaryView,
+  component: PaymentView,
+  meta: {
+    requiresAuth: true
+  }
+},{
+  path: '/payment/result',
+  name: 'payment-result',
+  component: AfterPaymentView,
   meta: {
     requiresAuth: true
   }
